@@ -901,7 +901,7 @@ validate_postgres_connection() {
 
 deploy_postgresql() {
   # Namespace where maas-api and postgres run (infrastructure namespace)
-  local infra_ns_raw="${INFRA_NAMESPACE:-opendatahub}"
+  local infra_ns_raw="${INFRA_NAMESPACE:-AUTO}"
   local infra_ns
   if [ "$infra_ns_raw" = "AUTO" ]; then
     infra_ns=$(derive_infra_namespace "$NAMESPACE")
@@ -923,7 +923,7 @@ deploy_postgresql() {
     log_warn "  (AWS RDS, Crunchy Operator, Azure Database, etc.)"
     log_warn "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
     # setup-database.sh handles upgrade detection and namespace selection
-    "${SCRIPT_DIR}/setup-database.sh"
+    NAMESPACE="$NAMESPACE" "${SCRIPT_DIR}/setup-database.sh"
   fi
 }
 
