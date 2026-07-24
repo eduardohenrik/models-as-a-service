@@ -3,36 +3,44 @@ kind: RateLimitPolicy
 metadata:
   name: gateway-rate-limits
   namespace: openshift-ingress
+  annotations:
+    argocd.argoproj.io/tracking-id: models-as-a-service:kuadrant.io/RateLimitPolicy:openshift-ingress/gateway-rate-limits
 spec:
   targetRef:
     group: gateway.networking.k8s.io
     kind: Gateway
     name: maas-default-gateway
   limits:
+    # free: mantido apertado de proposito — serve a narrativa de
+    # governanca na demo (20 / 2min = 10 req/min por usuario)
     free:
-      rates:
-        - limit: 5
-          window: 2m
-      when:
-        - predicate: |
-            auth.identity.tier == "free"
       counters:
         - expression: auth.identity.userid
-    premium:
       rates:
         - limit: 20
           window: 2m
       when:
         - predicate: |
-            auth.identity.tier == "premium"
+            auth.identity.tier == "free"
+    # premium: aplicacao de porte medio (100 req/min por usuario)
+    premium:
       counters:
         - expression: auth.identity.userid
-    enterprise:
       rates:
-        - limit: 50
+        - limit: 200
+          window: 2m
+      when:
+        - predicate: |
+            auth.identity.tier == "premium"
+    # enterprise: protecao contra loop descontrolado, nao controle de
+    # uso (1000 req/min por usuario). Quem governa de fato o consumo
+    # de GPU e o TokenRateLimitPolicy; a fila do vLLM absorve o resto.
+    enterprise:
+      counters:
+        - expression: auth.identity.userid
+      rates:
+        - limit: 2000
           window: 2m
       when:
         - predicate: |
             auth.identity.tier == "enterprise"
-      counters:
-        - expression: auth.identity.userid

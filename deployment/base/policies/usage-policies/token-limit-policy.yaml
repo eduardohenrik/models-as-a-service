@@ -1,44 +1,45 @@
-# Gateway-level Token Rate Limiting Policy for OpenShift
-# Automatically tracks tokens from response bodies (usage.total_tokens)
-# Uses the same user groups as the auth policy configuration
----
 apiVersion: kuadrant.io/v1alpha1
 kind: TokenRateLimitPolicy
 metadata:
   name: gateway-token-rate-limits
   namespace: openshift-ingress
+  annotations:
+    argocd.argoproj.io/tracking-id: models-as-a-service:kuadrant.io/TokenRateLimitPolicy:openshift-ingress/gateway-token-rate-limits
 spec:
   targetRef:
     group: gateway.networking.k8s.io
     kind: Gateway
     name: maas-default-gateway
   limits:
+    # free: 10k/min ~ 20-30 respostas de chat por minuto.
+    # (era 100/min — inutilizavel: uma unica resposta ja estourava)
     free-user-tokens:
+      counters:
+        - expression: auth.identity.userid
       rates:
-        - limit: 100
+        - limit: 10000
           window: 1m
       when:
         - predicate: |
             auth.identity.tier == "free"
+    premium-user-tokens:
       counters:
         - expression: auth.identity.userid
-    
-    premium-user-tokens:
       rates:
-        - limit: 50000
+        - limit: 300000
           window: 1m
       when:
         - predicate: |
             auth.identity.tier == "premium"
+    # enterprise: 1M/min por usuario — acima do teto fisico agregado
+    # das L40. Picos medidos no Grafana chegaram a 334k/min com UM
+    # usuario; o limite anterior (100k/min) causava os 429 reportados.
+    enterprise-user-tokens:
       counters:
         - expression: auth.identity.userid
-    enterprise-user-tokens:
       rates:
-        - limit: 100000
+        - limit: 1000000
           window: 1m
       when:
         - predicate: |
             auth.identity.tier == "enterprise"
-      counters:
-        - expression: auth.identity.userid
-
